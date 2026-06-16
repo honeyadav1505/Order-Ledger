@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Ledger</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root{
+    --ink-charcoal:#1B2A3D;
+    --paper:#F2ECD9;
+    --paper-dim:#E6DEC5;
+    --paper-dim2:#DED5B8;
+    --ink-maroon:#5C1A26;
+    --saffron:#E08D2C;
+    --stamp-green:#2F5233;
+    --line-faint:#C9BFA0;
+    --text-soft: rgba(27,42,61,0.55);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(circle at 50% -10%, #233a52 0%, var(--ink-charcoal) 60%);
+    min-height:100vh;
+    font-family:'IBM Plex Sans', sans-serif;
+    color:var(--ink-charcoal);
+    padding: 28px 16px 60px;
+  }
+
+  .ledger-wrap{
+    position:relative;
+    max-width:640px;
+    margin: 24px auto 0;
+  }
+  .ledger-wrap::before, .ledger-wrap::after{
+    content:'';
+    position:absolute;
+    inset:0;
+    border:1px solid rgba(0,0,0,0.08);
+  }
+  .ledger-wrap::before{
+    background: var(--paper-dim);
+    transform: rotate(-1.6deg) translate(-7px, 5px);
+    z-index:0;
+  }
+  .ledger-wrap::after{
+    background: var(--paper-dim2);
+    transform: rotate(1.2deg) translate(7px, 7px);
+    z-index:0;
+  }
+
+  .page{
+    position:relative;
+    z-index:1;
+    background:var(--paper);
+    padding: 28px 26px 22px;
+    border:1px solid rgba(0,0,0,0.1);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+  }
+
+  .app-header{
+    display:flex;
+    align-items:flex-start;
+    gap:16px;
+  }
+
+  .stamp-badge{
+    flex:none;
+    width:56px;height:56px;
+    border-radius:50%;
+    border:3px double var(--ink-maroon);
+    display:flex;align-items:center;justify-content:center;
+    transform:rotate(-8deg);
+    opacity:0.85;
+    mix-blend-mode:multiply;
+  }
+  .stamp-badge svg{width:24px;height:24px;}
+  .stamp-badge path{stroke:var(--ink-maroon);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+
+  .header-text{flex:1;min-width:0;}
+  .header-text h1{
+    font-family:'Special Elite', monospace;
+    font-size: clamp(22px, 5vw, 28px);
+    margin: 2px 0 4px;
+    letter-spacing:0.5px;
+    color:var(--ink-maroon);
+  }
+  .header-text p{
+    margin:0;
+    font-size:13.5px;
+    color:var(--text-soft);
+  }
+
+  .new-group-btn{
+    flex:none;
+    align-self:flex-start;
+    margin-left:auto;
+    background:var(--ink-charcoal);
+    color:var(--paper);
+    border:none;
+    font-family:'IBM Plex Sans',sans-serif;
+    font-weight:600;
+    font-size:13px;
+    padding:9px 14px;
+    border-radius:3px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .new-group-btn:hover{background:#2a4262;}
+  .new-group-btn:focus-visible{outline:2px solid var(--saffron);outline-offset:2px;}
+
+  .tear-divider{
+    height:10px;
+    margin: 18px -26px 18px;
+    background-image: linear-gradient(135deg, var(--ink-charcoal) 50%, transparent 50%), linear-gradient(45deg, var(--ink-charcoal) 50%, transparent 50%);
+    background-size: 12px 12px;
+    background-position: bottom left, bottom left;
+    background-repeat: repeat-x;
+    opacity:0.12;
+  }
+
+  .summary-line{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--text-soft);
+    margin-bottom: 18px;
+    letter-spacing:0.3px;
+  }
+
+  /* New group inline form */
+  .inline-form{
+    display:none;
+    gap:8px;
+    margin-bottom:18px;
+    flex-wrap:wrap;
+  }
+  .inline-form.open{display:flex;}
+  .inline-form input[type="text"], .inline-form input[type="number"]{
+    font-family:'IBM Plex Sans',sans-serif;
+    font-size:14px;
+    border:1px solid var(--line-faint);
+    background:#fffdf6;
+    border-radius:3px;
+    padding:8px 10px;
+  }
+  .inline-form input[type="text"]{flex:1;min-width:140px;}
+  .inline-form input[type="number"]{width:110px;}
+  .inline-form button{
+    font-family:'IBM Plex Sans',sans-serif;
+    font-weight:600;
+    font-size:13px;
+    border:none;
+    border-radius:3px;
+    padding:8px 14px;
+    cursor:pointer;
+  }
+  .btn-primary{background:var(--saffron);color:#2a1a05;}
+  .btn-primary:hover{background:#cb7c1f;}
+  .btn-ghost{background:transparent;color:var(--text-soft);border:1px solid var(--line-faint) !important;}
+  .btn-ghost:hover{background:rgba(0,0,0,0.04);}
+  .inline-form input:focus-visible, .inline-form button:focus-visible{outline:2px solid var(--saffron);outline-offset:2px;}
+
+  /* Groups */
+  .group-card{
+    border-top:1px dashed var(--line-faint);
+    padding-top:16px;
+    margin-bottom:22px;
+  }
+  .group-card:first-of-type{border-top:none;padding-top:0;}
+
+  .group-head{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .group-head h2{
+    font-family:'Special Elite', monospace;
+    font-size:17px;
+    margin:0;
+    color:var(--ink-charcoal);
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+  }
+  .group-count{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--text-soft);
+  }
+  .group-actions{
+    margin-left:auto;
+    display:flex;
+    gap:10px;
+  }
+  .text-link-btn{
+    background:none;border:none;cursor:pointer;
+    font-family:'IBM Plex Sans',sans-serif;
+    font-size:11.5px;
+    color:var(--text-soft);
+    text-decoration:underline;
+    padding:2px;
+  }
+  .text-link-btn:hover{color:var(--ink-maroon);}
+
+  .order-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:8px 0;
+    border-bottom:1px solid rgba(0,0,0,0.06);
+  }
+  .order-row:last-of-type{border-bottom:none;}
+
+  .tick{
+    flex:none;
+    width:26px;height:26px;
+    background:none;border:none;cursor:pointer;
+    padding:0;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .tick:focus-visible{outline:2px solid var(--saffron);outline-offset:2px; border-radius:50%;}
+  .tick svg{width:24px;height:24px;}
+  .tick circle{
+    fill:transparent;
+    stroke:var(--line-faint);
+    stroke-width:2;
+    transition: fill .2s ease, stroke .2s ease;
+  }
+  .tick .check{
+    stroke:#fff8e8;
+    stroke-width:2.5;
+    fill:none;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    stroke-dasharray:20;
+    stroke-dashoffset:20;
+    transition: stroke-dashoffset .25s ease;
+  }
+  .order-row.done .tick circle{fill:var(--stamp-green);stroke:var(--stamp-green);}
+  .order-row.done .tick .check{stroke-dashoffset:0;}
+  .order-row.done .tick{animation: stampPunch .35s ease;}
+  @media (prefers-reduced-motion: reduce){
+    .order-row.done .tick{animation:none;}
+  }
+  @keyframes stampPunch{
+    0%{transform:scale(1) rotate(0deg);}
+    45%{transform:scale(1.4) rotate(-12deg);}
+    100%{transform:scale(1) rotate(0deg);}
+  }
+
+  .order-body{flex:1;min-width:0;display:flex;justify-content:space-between;gap:10px;align-items:baseline;}
+  .order-desc{font-size:14.5px;word-break:break-word;}
+  .order-price{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--text-soft);flex:none;}
+  .order-row.done .order-desc{text-decoration:line-through;color:rgba(27,42,61,0.4);}
+  .order-row.done .order-price{text-decoration:line-through;color:rgba(27,42,61,0.3);}
+
+  .del-order{
+    flex:none;
+    background:none;border:none;cursor:pointer;
+    color:var(--text-soft);
+    font-size:16px;
+    line-height:1;
+    padding:2px 4px;
+  }
+  .del-order:hover{color:var(--ink-maroon);}
+  .del-order:focus-visible{outline:2px solid var(--saffron);outline-offset:2px;}
+
+  .add-order-form{
+    display:flex;
+    gap:8px;
+    margin-top:10px;
+    flex-wrap:wrap;
+  }
+  .add-order-form input[type="text"]{flex:1;min-width:140px;}
+  .add-order-form input[type="text"], .add-order-form input[type="number"]{
+    font-family:'IBM Plex Sans',sans-serif;
+    font-size:13.5px;
+    border:1px solid var(--line-faint);
+    background:#fffdf6;
+    border-radius:3px;
+    padding:7px 9px;
+  }
+  .add-order-form input[type="number"]{width:100px;}
+  .add-order-form button{
+    background:var(--ink-charcoal);
+    color:var(--paper);
+    border:none;
+    border-radius:3px;
+    font-size:13px;
+    font-weight:600;
+    padding:7px 12px;
+    cursor:pointer;
+  }
+  .add-order-form button:hover{background:#2a4262;}
+  .add-order-form input:focus-visible, .add-order-form button:focus-visible{outline:2px solid var(--saffron);outline-offset:2px;}
+
+  .empty-note{
+    font-size:13px;
+    color:var(--text-soft);
+    font-style:italic;
+    margin: 4px 0 8px;
+  }
+
+  .empty-state{
+    text-align:center;
+    padding: 30px 10px 10px;
+  }
+  .empty-state p{color:var(--text-soft);font-size:14px;margin-bottom:14px;}
+  .empty-state button{
+    background:var(--saffron);
+    color:#2a1a05;
+    border:none;
+    font-weight:600;
+    font-size:14px;
+    padding:10px 18px;
+    border-radius:3px;
+    cursor:pointer;
+  }
+
+  .footer-note{
+    margin-top: 26px;
+    padding-top:14px;
+    border-top:1px dashed var(--line-faint);
+    font-size:11.5px;
+    color:var(--text-soft);
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .footer-note button{
+    background:none;border:none;
+    color:var(--text-soft);
+    text-decoration:underline;
+    font-size:11.5px;
+    cursor:pointer;
+    padding:0;
+  }
+  .footer-note button:hover{color:var(--ink-maroon);}
+
+  .loading{
+    text-align:center;
+    padding:50px 10px;
+    color:var(--text-soft);
+    font-size:14px;
+  }
+
+  .toast{
+    position:fixed;
+    bottom:18px;
+    left:50%;
+    transform:translateX(-50%);
+    background:var(--ink-maroon);
+    color:#fff8e8;
+    padding:10px 16px;
+    border-radius:4px;
+    font-size:13px;
+    box-shadow:0 8px 20px rgba(0,0,0,0.3);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease;
+    z-index:10;
+  }
+  .toast.show{opacity:1;}
+
+  @media (max-width:420px){
+    .page{padding:22px 16px 18px;}
+    .ledger-wrap{margin-top:10px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="ledger-wrap">
+  <div class="page" id="page">
+    <div class="loading" id="loadingState">Loading your ledger…</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'order-ledger-data';
+  let state = { groups: [], orders: [] };
+
+  const pageEl = document.getElementById('page');
+  const toastEl = document.getElementById('toast');
+
+  function uid(){
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('id-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+  }
+
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    setTimeout(()=>toastEl.classList.remove('show'), 2400);
+  }
+
+  async function loadData(){
+    try{
+      const res = await window.storage.get(STORAGE_KEY, false);
+      if(res && res.value){
+        const parsed = JSON.parse(res.value);
+        if(parsed && Array.isArray(parsed.groups) && Array.isArray(parsed.orders)){
+          return parsed;
+        }
+      }
+    }catch(e){
+      // key not found on first run — that's fine
+    }
+    return { groups: [], orders: [] };
+  }
+
+  async function saveData(){
+    try{
+      const ok = await window.storage.set(STORAGE_KEY, JSON.stringify(state), false);
+      if(!ok) showToast("Couldn't save — try again in a moment.");
+    }catch(e){
+      showToast("Couldn't save — check your connection.");
+    }
+  }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function formatPrice(p){
+    if(p === null || p === undefined || p === '') return '';
+    const n = Number(p);
+    if(Number.isNaN(n)) return '';
+    return '₹' + n.toLocaleString('en-IN');
+  }
+
+  function render(){
+    const totalOpen = state.orders.filter(o => !o.done).length;
+    const groupCount = state.groups.length;
+
+    let html = '';
+
+    html += `
+      <div class="app-header">
+        <div class="stamp-badge"><svg viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></svg></div>
+        <div class="header-text">
+          <h1>Order Ledger</h1>
+          <p>Log what comes in on WhatsApp. Tick it off when it's done.</p>
+        </div>
+        <button class="new-group-btn" data-action="open-new-group">+ New group</button>
+      </div>
+      <div class="tear-divider"></div>
+    `;
+
+    if(groupCount > 0){
+      html += `<div class="summary-line">${totalOpen} open order${totalOpen===1?'':'s'} across ${groupCount} group${groupCount===1?'':'s'}</div>`;
+    }
+
+    html += `
+      <div class="inline-form" id="newGroupForm">
+        <input type="text" id="newGroupInput" placeholder="Group name, e.g. Riya's Boutique" autocomplete="off" aria-label="New group name">
+        <button type="button" class="btn-primary" data-action="submit-new-group">Add group</button>
+        <button type="button" class="btn-ghost" data-action="cancel-new-group">Cancel</button>
+      </div>
+    `;
+
+    if(groupCount === 0){
+      html += `
+        <div class="empty-state">
+          <p>Nothing logged yet. Start a group for a customer, a date, or however you like to sort orders.</p>
+          <button data-action="open-new-group">Add your first group</button>
+        </div>
+      `;
+    } else {
+      state.groups.forEach(group => {
+        const groupOrders = state.orders
+          .filter(o => o.groupId === group.id)
+          .sort((a,b) => (a.done - b.done) || (a.createdAt - b.createdAt));
+        const openCount = groupOrders.filter(o => !o.done).length;
+        const doneCount = groupOrders.length - openCount;
+
+        html += `<div class="group-card" data-group-id="${group.id}">`;
+        html += `
+          <div class="group-head">
+            <h2>${escapeHtml(group.name)}</h2>
+            <span class="group-count">${openCount} open${doneCount? ' · ' + doneCount + ' done':''}</span>
+            <div class="group-actions">
+              ${doneCount > 0 ? `<button class="text-link-btn" data-action="clear-done" data-group="${group.id}">Clear done</button>` : ''}
+              <button class="text-link-btn" data-action="delete-group" data-group="${group.id}">Delete group</button>
+            </div>
+          </div>
+        `;
+
+        if(groupOrders.length === 0){
+          html += `<p class="empty-note">No orders here yet.</p>`;
+        } else {
+          groupOrders.forEach(order => {
+            html += `
+              <div class="order-row ${order.done?'done':''}" data-order-id="${order.id}">
+                <button class="tick" data-action="toggle" data-order="${order.id}" aria-pressed="${order.done}" aria-label="${order.done ? 'Mark as not done yet' : 'Mark as done'}">
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path class="check" d="M7 12.5l3.2 3.2L17 9"></path>
+                  </svg>
+                </button>
+                <div class="order-body">
+                  <span class="order-desc">${escapeHtml(order.text)}</span>
+                  ${order.price ? `<span class="order-price">${formatPrice(order.price)}</span>` : ''}
+                </div>
+                <button class="del-order" data-action="delete-order" data-order="${order.id}" aria-label="Delete order">×</button>
+              </div>
+            `;
+          });
+        }
+
+        html += `
+          <div class="add-order-form" data-action="add-order-row" data-group="${group.id}">
+            <input type="text" placeholder="What's the order?" data-role="order-text" autocomplete="off" aria-label="Order description">
+            <input type="number" placeholder="Price" min="0" step="0.01" data-role="order-price" aria-label="Price (optional)">
+            <button type="button" data-action="submit-add-order" data-group="${group.id}">Add</button>
+        </div>
+        `;
+
+        html += `</div>`;
+      });
+    }
+
+    html += `
+      <div class="footer-note">
+        <span>Saved privately — only you can see this list.</span>
+        <button data-action="reset-all">Reset all data</button>
+      </div>
+    `;
+
+    pageEl.innerHTML = html;
+  }
+
+  function addGroup(name){
+    name = name.trim();
+    if(!name) return;
+    state.groups.push({ id: uid(), name, createdAt: Date.now() });
+  }
+
+  function addOrder(groupId, text, priceRaw){
+    text = text.trim();
+    if(!text) return;
+    const price = priceRaw ? Number(priceRaw) : null;
+    state.orders.push({
+      id: uid(),
+      groupId,
+      text,
+      price,
+      done: false,
+      createdAt: Date.now()
+    });
+  }
+
+  function openNewGroupForm(){
+    const form = document.getElementById('newGroupForm');
+    const input = document.getElementById('newGroupInput');
+    if(form) form.classList.add('open');
+    if(input) input.focus();
+  }
+
+  function closeNewGroupForm(){
+    const form = document.getElementById('newGroupForm');
+    const input = document.getElementById('newGroupInput');
+    if(form) form.classList.remove('open');
+    if(input) input.value = '';
+  }
+
+  function bindStaticEvents(){
+    // Delegated click handling - bound once, survives re-renders since pageEl itself never gets replaced
+    pageEl.addEventListener('click', async (e) => {
+      const actionEl = e.target.closest('[data-action]');
+      if(!actionEl) return;
+      const action = actionEl.dataset.action;
+
+      if(action === 'open-new-group'){
+        openNewGroupForm();
+        return;
+      }
+
+      if(action === 'cancel-new-group'){
+        closeNewGroupForm();
+        return;
+      }
+
+      if(action === 'submit-new-group'){
+        const input = document.getElementById('newGroupInput');
+        const name = input ? input.value : '';
+        if(!name.trim()) { if(input) input.focus(); return; }
+        addGroup(name);
+        closeNewGroupForm();
+        render();
+        await saveData();
+        return;
+      }
+
+      if(action === 'toggle'){
+        const order = state.orders.find(o => o.id === actionEl.dataset.order);
+        if(order){
+          order.done = !order.done;
+          render();
+          await saveData();
+        }
+        return;
+      }
+
+      if(action === 'delete-order'){
+        state.orders = state.orders.filter(o => o.id !== actionEl.dataset.order);
+        render();
+        await saveData();
+        return;
+      }
+
+      if(action === 'clear-done'){
+        const groupId = actionEl.dataset.group;
+        state.orders = state.orders.filter(o => !(o.groupId === groupId && o.done));
+        render();
+        await saveData();
+        return;
+      }
+
+      if(action === 'delete-group'){
+        const groupId = actionEl.dataset.group;
+        const group = state.groups.find(g => g.id === groupId);
+        const ok = window.confirm(`Delete "${group ? group.name : 'this group'}" and all its orders? This can't be undone.`);
+        if(ok){
+          state.groups = state.groups.filter(g => g.id !== groupId);
+          state.orders = state.orders.filter(o => o.groupId !== groupId);
+          render();
+          await saveData();
+        }
+        return;
+      }
+
+      if(action === 'submit-add-order'){
+        const groupId = actionEl.dataset.group;
+        const row = actionEl.closest('[data-action="add-order-row"]');
+        const textInput = row.querySelector('[data-role="order-text"]');
+        const priceInput = row.querySelector('[data-role="order-price"]');
+        const text = textInput.value;
+        if(!text.trim()){ textInput.focus(); return; }
+        addOrder(groupId, text, priceInput.value);
+        render();
+        await saveData();
+        const freshInput = pageEl.querySelector(`[data-action="add-order-row"][data-group="${groupId}"] [data-role="order-text"]`);
+        if(freshInput) freshInput.focus();
+        return;
+      }
+
+      if(action === 'reset-all'){
+        const ok = window.confirm('Clear every group and order? This can\'t be undone.');
+        if(ok){
+          state = { groups: [], orders: [] };
+          render();
+          await saveData();
+        }
+        return;
+      }
+    });
+
+    // Delegated Enter-key handling for the two inline text inputs
+    pageEl.addEventListener('keydown', async (e) => {
+      if(e.key !== 'Enter') return;
+
+      if(e.target.id === 'newGroupInput'){
+        e.preventDefault();
+        const name = e.target.value;
+        if(!name.trim()){ return; }
+        addGroup(name);
+        closeNewGroupForm();
+        render();
+        await saveData();
+        return;
+      }
+
+      if(e.target.matches('[data-role="order-text"]') || e.target.matches('[data-role="order-price"]')){
+        e.preventDefault();
+        const row = e.target.closest('[data-action="add-order-row"]');
+        if(!row) return;
+        const groupId = row.dataset.group;
+        const textInput = row.querySelector('[data-role="order-text"]');
+        const priceInput = row.querySelector('[data-role="order-price"]');
+        const text = textInput.value;
+        if(!text.trim()){ textInput.focus(); return; }
+        addOrder(groupId, text, priceInput.value);
+        render();
+        await saveData();
+        const freshInput = pageEl.querySelector(`[data-action="add-order-row"][data-group="${groupId}"] [data-role="order-text"]`);
+        if(freshInput) freshInput.focus();
+        return;
+      }
+    });
+  }
+
+  async function init(){
+    bindStaticEvents();
+    state = await loadData();
+    render();
+  }
+
+  init();
+})();
+</script>
+
+</body>
+</html>
